@@ -17,9 +17,10 @@ concurrency:
 jobs:
   update-dashboard:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -45,8 +46,16 @@ jobs:
               yaml.safe_dump(cfg, f, allow_unicode=True)
           EOF
 
+      - name: Run offline tests
+        run: python -m unittest discover -s tests -v
+
       - name: Run daily update (fetch -> analyze -> render)
         run: python scripts/daily_update.py --config config/config.yaml
+
+      # 產出護欄：個股頁數/連結與 watchlist 一致、股價日期不過舊才准 commit 與部署，
+      # 避免空產出或舊資料被當成成功發布。驗證失敗時 workflow 紅燈且不部署。
+      - name: Validate dashboard output
+        run: python scripts/validate_output.py --config config/config.yaml --docs docs
 
       - name: Commit dashboard + signal state to repo
         run: |
@@ -63,6 +72,20 @@ jobs:
         with:
           path: docs
 
+      # 2026-12-21/22 曾因 deploy-pages 找不到 github-pages artifact 的暫時性
+      # 錯誤失敗（資料 commit 本身成功）。重試時只重跑 deploy-pages 沿用同一個
+      # artifact，不要重新 upload：upload-artifact v4 的 artifact 不可變，
+      # 同名（github-pages）重複上傳會衝突失敗。
       - name: Deploy to GitHub Pages
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Wait before deploy retry
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+
+      - name: Deploy to GitHub Pages (retry)
+        id: deployment-retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4

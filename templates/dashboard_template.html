@@ -552,6 +552,32 @@
     {% endif %}
   </div>
 
+  <div class="card">
+    <h2>7. 籌碼結構追蹤（融資維持率／法人成本／借券／千張大戶）</h2>
+    {% if not ct_available %}
+    <div class="analyst-unavailable">目前資料不足，無法計算：{{ ct_reason or "股價資料不足" }}</div>
+    {% else %}
+    {% for alert in ct_alerts %}
+    <div class="analyst-banner">⚠ {{ alert.text }}</div>
+    {% endfor %}
+    <table class="roce-table">
+      <tbody>
+        {% for label, value in ct_rows %}
+        <tr><td>{{ label }}</td><td>{{ value }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="footnote">
+      原 Excel「台股個股籌碼結構與均線位置追蹤」總表欄位的自動版。融資成本／維持率為加權平均成本法估算值
+      （融資成數一般股60%、ETF 90%），非券商公告整戶維持率；法人／投信成本為近20個交易日買超日以收盤價
+      加權的估算值，與手填版長窗口累計成本口徑不同。借券欄位來自 FinMind TaiwanDailyShortSaleBalances，
+      千張大戶為集保股權分散表週資料。警示門檻：維持率(估)低於130%為斷頭風險、月線負乖離達-10%且維持率
+      偏低留意反彈、券資比逾20%且站回月線又借券回補留意軋空、跌破投信成本5%以上提防投信停損。
+      僅供研判參考，不構成投資建議。
+    </div>
+    {% endif %}
+  </div>
+
 </div>
 <script>
 (function () {

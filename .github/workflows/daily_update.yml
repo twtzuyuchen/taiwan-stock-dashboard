@@ -2,7 +2,7 @@ name: 每日收盤後更新台股儀表板
 
 on:
   schedule:
-    - cron: "0 11 * * 1-5"
+    - cron: "30 13 * * 1-5"  # UTC 13:30 = 台北 21:30（FinMind 融資融券 21:00 更新後）
   workflow_dispatch: {}
 
 permissions:

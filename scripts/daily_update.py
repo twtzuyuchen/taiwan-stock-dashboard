@@ -1,7 +1,7 @@
 """
 daily_update.py
 ================
-主排程入口：收盤後（建議每日 19:00）執行一次，完成：
+主排程入口：收盤後每日 21:30（台北時間，FinMind 融資融券 21:00 更新後）執行一次，完成：
   1. 抓取 watchlist 內每檔股票的最新資料 (fetch_data)
   2. 計算主力成本與燈號評分 (analyze)
   3. 產出每檔股票的 HTML 儀表板 + 一個總覽 index.html
@@ -46,7 +46,8 @@ border-radius:10px;padding:14px 18px;margin-bottom:10px;text-decoration:none;col
 </a>
 {% for row in rows %}
 <a class="item" href="{{ row.stock_id }}_dashboard.html">
-  <span>{{ row.stock_id }} {{ row.name }}</span>
+  <span>{{ row.stock_id }} {{ row.name }}<br>
+  <small>維持率(估) {{ row.maintenance }}｜{{ row.ma_pattern }}{% if row.alert_count %}｜⚠ 警示 {{ row.alert_count }}{% endif %}</small></span>
   <span class="score">{{ row.score }}/100</span>
 </a>
 {% endfor %}
@@ -77,7 +78,15 @@ def run(config_path: str, demo: bool = False) -> None:
         out_path = render(stock_id, config, analysis, template_dir, output_dir, is_demo=demo)
         print(f"  -> {out_path}")
 
-        summary_rows.append({"stock_id": stock_id, "name": w["name"], "score": analysis["composite_score"]})
+        ct = analysis.get("chip_tracking", {})
+        maint = ct.get("maintenance_ratio_pct")
+        summary_rows.append({
+            "stock_id": stock_id, "name": w["name"],
+            "score": analysis["composite_score"],
+            "maintenance": f"{maint:.1f}%" if isinstance(maint, (int, float)) else "—",
+            "ma_pattern": ct.get("ma_pattern") or "—",
+            "alert_count": len(ct.get("alerts", [])),
+        })
 
     # 大盤/期貨情境頁面：跟個股迴圈完全獨立，就算這裡失敗（例如 Yahoo Finance 連不上）也不該讓
     # 整個每日更新流程中斷、害個股頁面都沒產出，所以包一層 try/except，失敗只印警告訊息。

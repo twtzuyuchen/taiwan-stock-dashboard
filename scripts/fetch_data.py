@@ -33,6 +33,9 @@ DATASETS = {
     "balance_sheet": "TaiwanStockBalanceSheet",
     "financial_statements": "TaiwanStockFinancialStatements",
     "per": "TaiwanStockPER",
+    # 借券賣出餘額/當日借券賣出（籌碼追蹤卡用，見 chip_tracking.py）。
+    # 抓取失敗時 fetch_all 會略過此資料集，卡片借券欄位顯示「—」，不中斷流程。
+    "sbl": "TaiwanDailyShortSaleBalances",
 }
 
 
@@ -100,6 +103,7 @@ def fetch_all(stock_id: str, config: dict, cache_dir: str = "output/cache") -> d
         "balance_sheet": roce_start,
         "financial_statements": roce_start,
         "per": per_start,
+        "sbl": chip_start,
     }
 
     Path(cache_dir).mkdir(parents=True, exist_ok=True)

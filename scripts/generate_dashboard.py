@@ -193,6 +193,48 @@ def build_context(stock_id: str, stock_name: str, watch_cfg: dict, analysis: dic
 
     roce = analysis.get("capital_returns", {"available": False})
 
+    # 籌碼結構追蹤卡（卡片7，原 Excel 總表欄位）：見 chip_tracking.py。
+    # 缺資料欄位顯示「—」；維持率/成本為估算值，標籤上明示「(估)」。
+    ct = analysis.get("chip_tracking", {"available": False})
+
+    def _num(v, digits=2, suffix=""):
+        return f"{v:,.{digits}f}{suffix}" if isinstance(v, (int, float)) else "—"
+
+    def _signed(v, suffix=" 張"):
+        return f"{v:+,}{suffix}" if isinstance(v, (int, float)) else "—"
+
+    ct_rows = []
+    if ct.get("available"):
+        ct_rows = [
+            ("資料日期（股價／融資／法人）",
+             f"{ct.get('date') or '—'}／{ct.get('margin_date') or '—'}／{ct.get('inst_date') or '—'}"),
+            ("收盤價", _num(ct.get("close"), 2, " 元")),
+            ("5MA／20MA／60MA",
+             f"{_num(ct.get('ma5'))}／{_num(ct.get('ma20'))}／{_num(ct.get('ma60'))} 元"),
+            ("月線(20MA)乖離率", _num(ct.get("ma20_deviation_pct"), 1, "%")),
+            ("均線格局", ct.get("ma_pattern") or "—"),
+            ("當日成交量", _num(ct.get("volume_lots"), 0, " 張")),
+            ("融資餘額（增減）",
+             f"{_num(ct.get('margin_balance_lots'), 0, ' 張')}（{_signed(ct.get('margin_change_lots'))}）"),
+            ("融券餘額／券資比",
+             f"{_num(ct.get('short_balance_lots'), 0, ' 張')}／{_num(ct.get('short_margin_ratio_pct'), 1, '%')}"),
+            ("融資成本(估)／維持率(估)",
+             f"{_num(ct.get('margin_cost_est'))} 元／{_num(ct.get('maintenance_ratio_pct'), 1, '%')}"
+             f"（成數 {int(ct.get('financing_ratio', 0.6) * 100)}%）"),
+            ("外資／投信／自營商買賣超",
+             f"{_signed(ct.get('foreign_net_lots'))}／{_signed(ct.get('trust_net_lots'))}"
+             f"／{_signed(ct.get('dealer_net_lots'))}"),
+            ("三大法人合計", _signed(ct.get("inst_net_lots"))),
+            (f"法人成本(近{ct.get('cost_lookback_days', 20)}日估)", _num(ct.get("inst_cost"), 2, " 元")),
+            (f"投信成本(近{ct.get('cost_lookback_days', 20)}日估)／乖離率",
+             f"{_num(ct.get('trust_cost'))} 元／{_num(ct.get('trust_cost_deviation_pct'), 1, '%')}"),
+            ("借券賣出餘額／當日借券賣出",
+             f"{_num(ct.get('sbl_balance_lots'), 0, ' 張')}／{_num(ct.get('sbl_daily_lots'), 0, ' 張')}"),
+            ("千張大戶持股比（週）",
+             f"{_num(ct.get('big_holder_1000_pct'), 2, '%')}"
+             + (f"（{ct['big_holder_date']}）" if ct.get("big_holder_date") else "")),
+        ]
+
     tf = analysis.get("timeframe_alignment", {"available": False})
     eff = tech.get("efficiency", {"available": False})
     vol = tech.get("volatility", {"available": False})
@@ -307,6 +349,10 @@ def build_context(stock_id: str, stock_name: str, watch_cfg: dict, analysis: dic
         roce_cost_of_capital_available=roce.get("cost_of_capital_available", False),
         roce_cost_of_capital_reason=roce.get("cost_of_capital_reason"),
         roce_cost_of_capital_narrative=roce.get("latest_cost_of_capital_narrative"),
+        ct_available=ct.get("available", False),
+        ct_reason=ct.get("reason"),
+        ct_rows=ct_rows,
+        ct_alerts=ct.get("alerts", []),
     )
 
 

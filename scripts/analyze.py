@@ -11,6 +11,7 @@ import yaml
 from signals import compute_all_signals, compute_institutional_daily_net, compute_buy_ratio_and_momentum
 from analyst_outlook import compute_analyst_outlook
 from capital_returns import compute_roce_history
+from chip_tracking import compute_chip_tracking
 
 
 def _read_cache(cache_dir: str, stock_id: str, key: str) -> pd.DataFrame:
@@ -575,6 +576,7 @@ def analyze_stock(stock_id: str, config: dict, cache_dir: str = "output/cache",
     per_df = _read_cache(cache_dir, stock_id, "per")
     financial_df = _read_cache(cache_dir, stock_id, "financial_statements")
     balance_df = _read_cache(cache_dir, stock_id, "balance_sheet")
+    sbl_df = _read_cache(cache_dir, stock_id, "sbl")
 
     inst_cost = compute_institutional_cost(price_df, inst_df, lookback)
     chip = compute_chip_cleanliness(
@@ -628,6 +630,13 @@ def analyze_stock(stock_id: str, config: dict, cache_dir: str = "output/cache",
         price_df, detail_config=scoring.get("timeframe_alignment_detail", {}),
     )
 
+    # 籌碼結構追蹤（原 Excel 總表欄位）：輔助判讀與警示，不納入 composite_score，
+    # 不改變既有評分權重與門檻。見 chip_tracking.py。
+    chip_tracking = compute_chip_tracking(
+        stock_id, price_df, margin_df, inst_df, shareholding_df, sbl_df,
+        detail_config=scoring.get("chip_tracking_detail", {}),
+    )
+
     return {
         "stock_id": stock_id,
         "composite_score": composite,
@@ -640,6 +649,7 @@ def analyze_stock(stock_id: str, config: dict, cache_dir: str = "output/cache",
         "analyst_outlook": analyst_outlook,
         "capital_returns": capital_returns,
         "timeframe_alignment": timeframe_alignment,
+        "chip_tracking": chip_tracking,
     }
 
 

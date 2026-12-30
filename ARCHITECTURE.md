@@ -12,7 +12,7 @@
 
 以你提供的截圖為基準，設計並實作一套可自動運作的台股個股分析儀表板，具備兩個核心能力：
 
-1. **每日收盤後（19:00）自動更新** — 抓取最新籌碼、技術、基本面資料，重新計算評分並產出視覺化 HTML 報告。
+1. **每日收盤後（21:30）自動更新** — 抓取最新籌碼、技術、基本面資料，重新計算評分並產出視覺化 HTML 報告。
 2. **近兩週主力（三大法人）持倉成本分析** — 估算主力目前的平均成本與現價的浮盈虧，作為判斷「主力是否套牢／得利」的依據。
 
 ---
@@ -25,7 +25,7 @@ flowchart TB
         FM[FinMind API<br/>股價/融資融券/三大法人/月營收/財報/PER]
     end
 
-    subgraph Pipeline["每日排程 (19:00 收盤後)"]
+    subgraph Pipeline["每日排程 (21:30 收盤後)"]
         F[fetch_data.py<br/>抓取並快取為 CSV]
         A[analyze.py<br/>主力成本估算 + 燈號評分]
         G[generate_dashboard.py<br/>套版產出 HTML]
@@ -36,7 +36,7 @@ flowchart TB
     end
 
     FM --> F --> A --> G --> Pages
-    Cron[GitHub Actions<br/>cron: 0 11 * * 1-5 UTC<br/>= 每日19:00台北時間] --> F
+    Cron[GitHub Actions<br/>cron: 30 13 * * 1-5 UTC<br/>= 每日21:30台北時間] --> F
 ```
 
 **關鍵設計決策：排程跑在 GitHub Actions，而不是這個 Claude 對話環境本身。**
@@ -155,16 +155,16 @@ B 是唯一需要跨日比較的訊號，因為工作流程每次都是全新的
    分鐘數）。
 2. 在 repo 的 `Settings → Secrets and variables → Actions` 新增：
    - `FINMIND_TOKEN`
-3. workflow 會在**每日 UTC 11:00（= 台北時間 19:00）、週一到週五**自動觸發，依序執行
+3. workflow 會在**每日 UTC 13:30（= 台北時間 21:30，FinMind 融資融券 21:00 更新後）、週一到週五**自動觸發，依序執行
    抓資料 → 分析 → 產出 HTML → 把結果與訊號狀態 commit 到 `docs/`、`state/` → 發布到 Pages。
 4. 到 repo 的 `Settings → Pages`，Source 選 **GitHub Actions**（不是 Deploy from a branch，
    實測 branch 部署方式偶爾會出現不穩定的 `Deployment failed` 問題，改用 workflow 自帶的
    `actions/deploy-pages` 發布比較可靠），即可得到一個固定網址
-   （例如 `https://<你的帳號>.github.io/<repo>/`），每天 19:00 後自動更新，手機、電腦都能開。
+   （例如 `https://<你的帳號>.github.io/<repo>/`），每天 21:30 後自動更新，手機、電腦都能開。
 5. 也保留 `workflow_dispatch`，你可以隨時到 Actions 頁面手動按「Run workflow」立即更新一次，
    不用等到晚上。
 
-> 國定假日台股不開盤時，workflow 仍會在 19:00 執行，但因為 FinMind 當天沒有新資料，
+> 國定假日台股不開盤時，workflow 仍會在 21:30 執行，但因為 FinMind 當天沒有新資料，
 > 儀表板數字會維持前一交易日不變，不影響正確性，只是多一次無意義的執行，可忽略或之後加上
 > 交易日曆判斷來略過。
 
@@ -185,7 +185,7 @@ B 是唯一需要跨日比較的訊號，因為工作流程每次都是全新的
 
 - [ ] 註冊 FinMind 帳號，取得 token
 - [ ] 把本專案推到你的 GitHub repo，設定 `FINMIND_TOKEN` Secret
-- [ ] Settings → Pages，Source 選 **GitHub Actions**，確認每日 19:00 後有自動更新
+- [ ] Settings → Pages，Source 選 **GitHub Actions**，確認每日 21:30 後有自動更新
 - [ ] 確認 `state/` 資料夾有跟著每次執行被 commit 回 repo（買賣訊號裡的「評分區間轉換」需要它）
 
 ---
@@ -209,5 +209,5 @@ taiwan-stock-dashboard/
 ├── output/                          <- 產出的 HTML 與快取 CSV（每次執行重新產生，不需要保留歷史）
 ├── state/                           <- 買賣訊號的跨日狀態記錄（會被 git commit，需要長期保留）
 └── .github/workflows/
-    └── daily_update.yml             <- GitHub Actions 每日19:00排程 + 發布 Pages
+    └── daily_update.yml             <- GitHub Actions 每日21:30排程 + 發布 Pages
 ```
